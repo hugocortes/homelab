@@ -105,7 +105,7 @@ miniflux_oidc_client_secret: '{{ vault_miniflux_oidc_client_secret }}'
 # One full commit SHA for BOTH images; never `master`. The role refuses
 # anything else. Rolling back: set the previous SHA and pass
 # -e kitchenriff_migrate=false.
-kitchenriff_image_tag: 5242359ea3234434fd3bb801a174e457ca904583
+kitchenriff_image_tag: 38b41145b0dc50a29731e8ad1d2e7a570a531a7e
 # The Keycloak login theme, deployed into ipa-0's providers/ by auth_stack.
 # Versioned on its own, not on the SHA above; a published version never changes.
 kitchenriff_theme_version: 0.7.2
