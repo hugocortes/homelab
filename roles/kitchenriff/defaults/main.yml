@@ -29,7 +29,9 @@ kitchenriff_api_env:
   # slash. Changing it signs everyone in as a stranger -- kitchenriff ADR 0046.
   OIDC_ISSUER: https://auth.kitchenriff.com/realms/kitchenriff
   TRUST_PROXY: "{{ kitchenriff_subnet }}"
-  # Only the operator scripts read this; see the README.
+  # The operator scripts' links, and the MCP door's resource (kitchenriff
+  # ADR 0092): its protected-resource metadata names <origin>/api/mcp, and
+  # clients refuse a mismatch with the URL they connected to.
   PUBLIC_ORIGIN: https://app.kitchenriff.com
   LOG_LEVEL: info
   # Recipe photos and cookbook covers (kitchenriff ADR 0058): one R2 bucket,
