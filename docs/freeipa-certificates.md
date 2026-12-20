@@ -58,9 +58,18 @@ On each renewal the hook:
 1. checks the new certificate and key are a matching pair, and refuses if not
 2. publishes them to `/etc/ssl/<cn>/`
 3. runs `ipa-server-certinstall -d`, which updates the NSS database and
-   restarts dirsrv
-4. waits for LDAPS to answer again, and fails loudly if it does not
-5. reloads httpd
+   nothing else — it does **not** restart dirsrv, whatever this line used to say
+4. restarts `dirsrv@<INSTANCE>` so it actually loads the new certificate
+5. waits until `:636` serves the new certificate (by fingerprint, not merely
+   "answers"), and fails loudly if it does not
+6. reloads httpd
+
+> **2026-12-20.** Steps 4–5 are new. Before them, :636 kept serving the
+> certificate dirsrv loaded at its last start (2026-09-11) until it expired on
+> 2026-12-10, while `cert9.db` had held the renewal since 2026-11-11. The old
+> probe passed because an about-to-expire certificate still answers. Keycloak's
+> LDAP federation was the first thing to notice (`PKIX path validation failed:
+> validity check failed`).
 
 The Directory Manager password is piped in on **stdin** from
 `/etc/letsencrypt/ipa-dirman` (mode 0600), never passed as `-p`, so it does not

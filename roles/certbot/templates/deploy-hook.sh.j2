@@ -39,8 +39,10 @@ log "published to ${FULLCHAIN}"
 # --- FreeIPA directory server -------------------------------------------
 #
 # 389-ds serves :636 from an NSS database, which the PEM install above cannot
-# touch. ipa-server-certinstall is the only thing that updates it, and it
-# restarts dirsrv on success.
+# touch. ipa-server-certinstall is the only thing that updates it. It does
+# NOT restart dirsrv -- it prints "Please restart ipa services" and leaves the
+# old certificate in memory, which is how :636 served a leaf that expired on
+# 2026-12-10 while cert9.db had held its replacement since 2026-11-11.
 #
 # The Directory Manager password goes in on stdin rather than through -p, so
 # it never appears in ps. --pin= is empty because certbot writes an
@@ -129,24 +131,35 @@ rotated its chain and the manual steps in docs/freeipa-certificates.md are \
 needed. dirsrv is untouched and still serving the previous certificate."
 fi
 
-# certinstall restarts dirsrv itself; confirm it actually came back rather
-# than trusting the exit code, because everything on this host authenticates
-# through it. Probed by FQDN rather than localhost on purpose: this box's
-# ldap.conf happens to be lenient about hostname verification, so a localhost
-# probe would prove only that the port answers. By name it also checks the
-# certificate that was just installed is valid for the name clients use.
+# certinstall only writes cert9.db; dirsrv keeps serving what it loaded at
+# start until it is restarted. Restart just the directory server rather than
+# ipactl restart -- it is the only consumer of that database.
+log "restarting the directory server to load the new certificate"
+systemctl restart "dirsrv@{{ certbot_ipa_dirsrv_instance }}.service" \
+    || die "dirsrv@{{ certbot_ipa_dirsrv_instance }} failed to restart -- investigate now, everything authenticates through it"
+
+# Confirm it came back AND that it is serving the certificate just installed.
+# "Answers on ldaps" alone is not enough: the old certificate also answers,
+# right up until it expires. Probed by FQDN rather than localhost on purpose:
+# this box's ldap.conf happens to be lenient about hostname verification, so a
+# localhost probe would prove only that the port answers.
+want_fp=$(openssl x509 -noout -fingerprint -sha256 -in "${FULLCHAIN}" | sed 's/.*=//')
 probe_ldaps() {
-    ldapsearch -x -H "ldaps://{{ certbot_common_name }}" -s base -b "" vendorVersion >/dev/null 2>&1
+    ldapsearch -x -H "ldaps://{{ certbot_common_name }}" -s base -b "" vendorVersion >/dev/null 2>&1 || return 1
+    served_fp=$(echo Q | openssl s_client -connect "{{ certbot_common_name }}:636" \
+            -servername "{{ certbot_common_name }}" 2>/dev/null \
+        | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/.*=//')
+    [ "${served_fp}" = "${want_fp}" ]
 }
 
 for _ in $(seq 1 30); do
     if probe_ldaps; then
-        log "directory server is answering on ldaps"
+        log "directory server is serving the new certificate on ldaps"
         break
     fi
     sleep 2
 done
-probe_ldaps || die "directory server did not come back after certinstall -- investigate now"
+probe_ldaps || die "ldaps on :636 is down or not serving the new certificate after certinstall + restart -- investigate now"
 {% endif %}
 
 {% for svc in certbot_reload_services %}

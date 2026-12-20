@@ -55,8 +55,8 @@ certbot_ipa_dirsrv: false
 certbot_ipa_dirman_password: "{{ ipadm_password | default('') }}"
 certbot_ipa_dirman_file: /etc/letsencrypt/ipa-dirman
 
-# Instance whose NSS database holds the certificate, used only to confirm
-# dirsrv came back up after the install. Derived from the realm.
+# Instance whose NSS database holds the certificate. The hook restarts
+# dirsrv@<this> after certinstall, which does not. Derived from the realm.
 certbot_ipa_dirsrv_instance: "{{ ipaserver_realm | default('') | regex_replace('\\.', '-') }}"
 
 # Let's Encrypt staging issues an UNTRUSTED certificate, and the deploy hook
