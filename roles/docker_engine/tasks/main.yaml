@@ -7,6 +7,27 @@
   ansible.builtin.import_tasks: debian.yaml
   when: is_debian
 
+# Merge rather than template: a host may carry its own daemon.json keys (a GPU
+# runtime, say) that this role knows nothing about and must not drop.
+- name: Read existing daemon.json
+  ansible.builtin.slurp:
+    src: /etc/docker/daemon.json
+  register: docker_engine_daemon_json
+  failed_when: false
+
+- name: Write daemon.json
+  ansible.builtin.copy:
+    content: >-
+      {{ ((docker_engine_daemon_json.content | b64decode | from_json)
+          if docker_engine_daemon_json.content is defined else {})
+         | combine(docker_engine_daemon_config, recursive=true)
+         | to_nice_json }}
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart docker
+
 - name: Enable service
   ansible.builtin.service:
     name: docker

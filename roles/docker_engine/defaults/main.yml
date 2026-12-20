@@ -1,0 +1,12 @@
+---
+# Merged into /etc/docker/daemon.json, keys here win. Without a cap the
+# json-file driver keeps a container's logs for as long as the container
+# exists: keycloak's had grown to 31M reaching back to October.
+#
+# The daemon reads these only when it CREATES a container. Running containers
+# keep the LogConfig they were born with until they are recreated.
+docker_engine_daemon_config:
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "3"

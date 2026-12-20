@@ -1,0 +1,7 @@
+---
+# live-restore is off on every host, so this bounces every container on it.
+# restart_policy brings them back; anything with `no` stays down.
+- name: restart docker
+  ansible.builtin.service:
+    name: docker
+    state: restarted
